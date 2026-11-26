@@ -20,6 +20,16 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## 認証（Track B2）
+
+`/dashboard` `/field-picker` `/approvals` `/shipments` は Supabase Auth のログインが必須（`app/(protected)/layout.tsx`）。未ログインなら `/login` に転送する。
+
+セットアップ:
+1. Supabase プロジェクトの Auth でユーザーを2人作成（admin用・buyer用）。
+2. `profiles` テーブルに同じ `id` で行を追加し、`role` を `admin` / `buyer`、`is_demo` を `true` にする。
+3. `.env.local` に `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` と、上の2ユーザーのメール・パスワードを `NEXT_PUBLIC_DEMO_ADMIN_*` / `NEXT_PUBLIC_DEMO_BUYER_*` に設定する（`.env.example` 参照）。
+4. `/login` の「Admin でデモ体験」「Buyer でデモ体験」ボタンでワンクリックログインできる。
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
