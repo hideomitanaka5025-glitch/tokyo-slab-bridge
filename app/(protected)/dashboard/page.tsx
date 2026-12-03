@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { getProfile } from "@/lib/auth";
 
 type WantListStatus = "open" | "matched" | "cancelled";
 
@@ -23,6 +24,7 @@ const STATUS_LABEL: Record<WantListStatus, string> = {
 
 export default function DashboardPage() {
   const [userId, setUserId] = useState<string | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
   const [rows, setRows] = useState<WantListRow[]>([]);
   const [balance, setBalance] = useState<Balance>({ jpy: 0, eur: 0 });
   const [loading, setLoading] = useState(true);
@@ -74,6 +76,7 @@ export default function DashboardPage() {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) return;
       setUserId(session.user.id);
+      setIsDemo((await getProfile(session.user.id))?.is_demo ?? false);
       await loadData(session.user.id);
       setLoading(false);
     });
@@ -151,6 +154,7 @@ export default function DashboardPage() {
 
       <section>
         <h2 className="mb-3 text-lg font-medium">新規指値登録</h2>
+        {isDemo && <p className="mb-3 text-sm text-amber-600">Demo: view only / デモは閲覧のみです</p>}
         <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
           <input
             type="text"
@@ -181,7 +185,7 @@ export default function DashboardPage() {
           />
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || isDemo}
             className="rounded bg-blue-600 px-3 py-2 text-white disabled:opacity-50"
           >
             登録
@@ -271,7 +275,7 @@ export default function DashboardPage() {
                           キャンセル
                         </button>
                       </div>
-                    ) : (
+                    ) : isDemo ? null : (
                       <button onClick={() => startEdit(row)} className="text-blue-600 dark:text-blue-400">
                         編集
                       </button>

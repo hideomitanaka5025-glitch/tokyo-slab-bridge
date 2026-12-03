@@ -23,6 +23,7 @@ async function uploadPhoto(wantId: string, side: "front" | "back", file: File) {
 export default function FieldPickerPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
   const [wants, setWants] = useState<OpenWant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export default function FieldPickerPage() {
       const profile = await getProfile(session.user.id);
       const admin = profile?.role === "admin";
       setIsAdmin(admin);
+      setIsDemo(profile?.is_demo ?? false);
       if (admin) await loadWants();
       setLoading(false);
     });
@@ -110,6 +112,7 @@ export default function FieldPickerPage() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-6">
       <h1 className="text-xl font-semibold">Field Picker</h1>
+      {isDemo && <p className="text-sm text-amber-600">Demo: view only / デモは閲覧のみです</p>}
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {notice && <p className="text-sm text-green-700 dark:text-green-400">{notice}</p>}
@@ -170,7 +173,7 @@ export default function FieldPickerPage() {
           <div className="flex gap-3">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || isDemo}
               className="flex-1 rounded bg-blue-600 px-4 py-3 text-base text-white disabled:opacity-50"
             >
               {submitting ? "送信中…" : "送信"}
