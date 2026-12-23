@@ -9,7 +9,7 @@ const navItems = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/field-picker", label: "Field Picker" },
   { href: "/approvals", label: "Approvals" },
-  { href: "/shipments", label: "Shipments" },
+  { href: "/shipments", label: "Orders & Shipments" },
 ];
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {

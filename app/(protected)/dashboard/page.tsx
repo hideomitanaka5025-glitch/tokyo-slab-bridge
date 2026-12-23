@@ -3,8 +3,24 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getProfile } from "@/lib/auth";
+import {
+  ORDER_STATE_LABEL,
+  orderState,
+  yen,
+  type OrderProgress,
+  type OrderState,
+  type ShipmentStatus,
+} from "@/lib/orders";
 
 type WantListStatus = "open" | "matched" | "cancelled";
+
+type Match = {
+  price_jpy: number;
+  fee_jpy: number;
+  created_at: string;
+  orders: OrderProgress | null;
+  shipments: { status: ShipmentStatus } | null;
+};
 
 type WantListRow = {
   id: string;
@@ -12,9 +28,8 @@ type WantListRow = {
   psa_grade: number;
   target_price_jpy: number;
   status: WantListStatus;
+  listings: Match[];
 };
-
-type Balance = { jpy: number; eur: number };
 
 const STATUS_LABEL: Record<WantListStatus, string> = {
   open: "募集中",
@@ -22,11 +37,25 @@ const STATUS_LABEL: Record<WantListStatus, string> = {
   cancelled: "取消",
 };
 
+// 1つの希望に何件か見つかることがある。進んでいる注文、承認待ち、到着済みの順で1件選ぶ
+function currentMatch(row: WantListRow) {
+  const matches = row.listings
+    // 店が取り消した希望は、買い付けたあとのものだけ残す
+    .filter((match) => row.status !== "cancelled" || match.orders?.purchased_at)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const find = (test: (state: OrderState) => boolean) => matches.find((match) => test(orderState(match)));
+  return (
+    find((state) => !["pending", "delivered", "cancelled"].includes(state)) ??
+    find((state) => state === "pending") ??
+    // 到着したあとに店が募集中へ戻したら、また探している希望として見せる
+    (row.status === "open" ? undefined : find((state) => state === "delivered"))
+  );
+}
+
 export default function DashboardPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [isDemo, setIsDemo] = useState(false);
   const [rows, setRows] = useState<WantListRow[]>([]);
-  const [balance, setBalance] = useState<Balance>({ jpy: 0, eur: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,33 +72,16 @@ export default function DashboardPage() {
 
   async function loadData(buyerId: string) {
     setError(null);
-    const [wantListResult, depositsResult] = await Promise.all([
-      supabase
-        .from("want_list")
-        .select("id, card_name, psa_grade, target_price_jpy, status")
-        .eq("buyer_id", buyerId)
-        .order("created_at", { ascending: false }),
-      supabase.from("deposits").select("amount_jpy, amount_eur").eq("buyer_id", buyerId),
-    ]);
-
-    if (wantListResult.error) {
-      setError(wantListResult.error.message);
-    } else {
-      setRows(wantListResult.data ?? []);
-    }
-
-    if (depositsResult.error) {
-      setError(depositsResult.error.message);
-    } else {
-      const totals = (depositsResult.data ?? []).reduce(
-        (acc, d) => ({
-          jpy: acc.jpy + d.amount_jpy,
-          eur: acc.eur + (d.amount_eur ?? 0),
-        }),
-        { jpy: 0, eur: 0 },
-      );
-      setBalance(totals);
-    }
+    const { data, error: loadError } = await supabase
+      .from("want_list")
+      .select(
+        "id, card_name, psa_grade, target_price_jpy, status, listings(price_jpy, fee_jpy, created_at, orders(paid_at, purchased_at, cancelled_at), shipments(status))",
+      )
+      .eq("buyer_id", buyerId)
+      .neq("listings.status", "rejected")
+      .order("created_at", { ascending: false });
+    if (loadError) setError(loadError.message);
+    else setRows((data ?? []) as unknown as WantListRow[]);
   }
 
   useEffect(() => {
@@ -146,7 +158,7 @@ export default function DashboardPage() {
       <section>
         <h1 className="text-xl font-semibold">Buyer Dashboard</h1>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          残高: ¥{balance.jpy.toLocaleString()} / €{balance.eur.toLocaleString()}
+          お支払いは1枚ごとの全額前払いです（承認 → 入金 → 買い付け → 発送）。
         </p>
       </section>
 
@@ -201,6 +213,7 @@ export default function DashboardPage() {
               <th className="py-2">カード名</th>
               <th className="py-2">PSA</th>
               <th className="py-2">希望価格</th>
+              <th className="py-2">総額（カード＋手数料）</th>
               <th className="py-2">状態</th>
               <th className="py-2"></th>
             </tr>
@@ -208,6 +221,7 @@ export default function DashboardPage() {
           <tbody>
             {rows.map((row) => {
               const isEditing = editingId === row.id;
+              const match = currentMatch(row);
               return (
                 <tr key={row.id} className="border-b border-zinc-100 dark:border-zinc-900">
                   <td className="py-2 pr-2">
@@ -245,7 +259,19 @@ export default function DashboardPage() {
                         className="w-32 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
                       />
                     ) : (
-                      `¥${row.target_price_jpy.toLocaleString()}`
+                      yen(row.target_price_jpy)
+                    )}
+                  </td>
+                  <td className="py-2 pr-2">
+                    {match ? (
+                      <>
+                        {yen(match.price_jpy + match.fee_jpy)}
+                        <span className="block text-xs text-zinc-500 dark:text-zinc-400">
+                          {yen(match.price_jpy)} ＋ {yen(match.fee_jpy)}
+                        </span>
+                      </>
+                    ) : (
+                      "—"
                     )}
                   </td>
                   <td className="py-2 pr-2">
@@ -262,7 +288,7 @@ export default function DashboardPage() {
                         ))}
                       </select>
                     ) : (
-                      STATUS_LABEL[row.status]
+                      match ? ORDER_STATE_LABEL[orderState(match)] : STATUS_LABEL[row.status]
                     )}
                   </td>
                   <td className="py-2">
@@ -286,7 +312,7 @@ export default function DashboardPage() {
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-4 text-center text-zinc-500 dark:text-zinc-400">
+                <td colSpan={6} className="py-4 text-center text-zinc-500 dark:text-zinc-400">
                   登録された指値はありません
                 </td>
               </tr>

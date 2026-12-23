@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getProfile } from "@/lib/auth";
+import { yen } from "@/lib/orders";
 
 type PendingListing = {
   id: string;
@@ -10,12 +11,12 @@ type PendingListing = {
   photo_url: string;
   photo_back_url: string | null;
   price_jpy: number;
+  fee_jpy: number;
   want_list: {
     id: string;
     card_name: string;
     psa_grade: number;
     target_price_jpy: number;
-    buyer_id: string;
     profiles: { display_name: string } | null;
   } | null;
 };
@@ -24,7 +25,6 @@ export default function ApprovalsPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [listings, setListings] = useState<PendingListing[]>([]);
-  const [balances, setBalances] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export default function ApprovalsPage() {
     const { data, error: loadError } = await supabase
       .from("listings")
       .select(
-        "id, psa_cert_number, photo_url, photo_back_url, price_jpy, want_list(id, card_name, psa_grade, target_price_jpy, buyer_id, profiles(display_name))",
+        "id, psa_cert_number, photo_url, photo_back_url, price_jpy, fee_jpy, want_list(id, card_name, psa_grade, target_price_jpy, profiles(display_name))",
       )
       .eq("status", "pending")
       .order("created_at", { ascending: true });
@@ -42,25 +42,7 @@ export default function ApprovalsPage() {
       setError(loadError.message);
       return;
     }
-    const rows = (data ?? []) as unknown as PendingListing[];
-    setListings(rows);
-
-    const buyerIds = [...new Set(rows.map((r) => r.want_list?.buyer_id).filter((id): id is string => !!id))];
-    if (buyerIds.length > 0) {
-      const { data: deposits, error: depositsError } = await supabase
-        .from("deposits")
-        .select("buyer_id, amount_jpy")
-        .in("buyer_id", buyerIds);
-      if (depositsError) {
-        setError(depositsError.message);
-      } else {
-        const totals: Record<string, number> = {};
-        for (const d of deposits ?? []) {
-          totals[d.buyer_id] = (totals[d.buyer_id] ?? 0) + d.amount_jpy;
-        }
-        setBalances(totals);
-      }
-    }
+    setListings((data ?? []) as unknown as PendingListing[]);
   }
 
   useEffect(() => {
@@ -85,7 +67,7 @@ export default function ApprovalsPage() {
       setError(rpcError.message);
       return;
     }
-    setNotice(action === "approve_listing" ? "承認しました" : "却下しました");
+    setNotice(action === "approve_listing" ? "承認しました。入金待ちです（入金は Orders & Shipments で記録します）" : "却下しました");
     await loadPending();
   }
 
@@ -108,8 +90,6 @@ export default function ApprovalsPage() {
       <div className="flex flex-col gap-4">
         {listings.map((listing) => {
           const want = listing.want_list;
-          const balance = want ? balances[want.buyer_id] ?? 0 : 0;
-          const overBalance = listing.price_jpy > balance;
           return (
             <div key={listing.id} className="flex flex-wrap items-start gap-4 rounded border border-zinc-200 p-4 dark:border-zinc-800">
               <div className="flex gap-2">
@@ -126,13 +106,10 @@ export default function ApprovalsPage() {
                   PSA {want?.psa_grade ?? "—"} · 証明書 {listing.psa_cert_number} · {want?.profiles?.display_name ?? "—"}
                 </p>
                 <p className="text-zinc-600 dark:text-zinc-400">
-                  買付価格 ¥{listing.price_jpy.toLocaleString()} / 上限 ¥
-                  {want?.target_price_jpy.toLocaleString() ?? "—"}
+                  カード {yen(listing.price_jpy)}（上限 {want ? yen(want.target_price_jpy) : "—"}）＋ 手数料{" "}
+                  {yen(listing.fee_jpy)}
                 </p>
-                <p className={overBalance ? "text-red-600 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400"}>
-                  買い手の残高 ¥{balance.toLocaleString()}
-                  {overBalance && "（不足）"}
-                </p>
+                <p className="font-medium">総額 {yen(listing.price_jpy + listing.fee_jpy)}</p>
               </div>
               <div className="flex gap-2">
                 <button

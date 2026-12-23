@@ -2,7 +2,7 @@ const screens = [
   { href: "/dashboard", label: "Buyer Dashboard & Want List" },
   { href: "/field-picker", label: "Field Picker" },
   { href: "/approvals", label: "Approval Feed" },
-  { href: "/shipments", label: "Shipment & Deposit Log" },
+  { href: "/shipments", label: "Orders & Shipments" },
 ];
 
 export default function Home() {
