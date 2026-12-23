@@ -16,7 +16,7 @@ do $$ begin
   end if;
 end $$;
 
--- 20銘柄の Want List（PSA10・上限価格は円）
+-- 20銘柄の Want List（PSA10・上限は手数料込みの円）
 insert into want_list (id, buyer_id, card_name, psa_grade, target_price_jpy, status)
 select ('00000000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid,
        (select buyer from _ids), name, 10, price,
@@ -45,7 +45,7 @@ from (values
 ) as t(n, name, price)
 on conflict (id) do nothing;
 
--- 指値（listings）8件: 承認済み5（発送まで進んだ3・入金待ち1・買い付け待ち1）・承認待ち2・却下1
+-- 指値（listings）8件: 承認済み5（発送まで進んだ3・入金待ち1・買い付け待ち1）・承認待ち2・却下1（総額が上限を超えた例）
 insert into listings (id, want_list_id, submitted_by, psa_cert_number, photo_url, photo_back_url, price_jpy, status, decided_at)
 select ('00000000-0000-4000-8000-0000000003' || lpad(n::text, 2, '0'))::uuid,
        ('00000000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid,
@@ -54,14 +54,14 @@ select ('00000000-0000-4000-8000-0000000003' || lpad(n::text, 2, '0'))::uuid,
        'https://placehold.co/600x840/png?text=' || cert || '+back',
        price, status, now() - days * interval '1 day'
 from (values
-  (1, 'A-DEMO-0001', 175000, 'approved', 10),
-  (2, 'A-DEMO-0002',  43000, 'approved', 6),
-  (3, 'S-DEMO-0003',  36000, 'approved', 4),
-  (4, 'S-DEMO-0004',  50000, 'pending',  null),
-  (5, 'A-DEMO-0005',  23000, 'pending',  null),
+  (1, 'A-DEMO-0001', 160000, 'approved', 10),
+  (2, 'A-DEMO-0002',  40000, 'approved', 6),
+  (3, 'S-DEMO-0003',  34000, 'approved', 4),
+  (4, 'S-DEMO-0004',  46000, 'pending',  null),
+  (5, 'A-DEMO-0005',  20000, 'pending',  null),
   (6, 'S-DEMO-0006',  31000, 'rejected', 3),
-  (7, 'S-DEMO-0007',  40000, 'approved', 1),
-  (8, 'A-DEMO-0008',  34000, 'approved', 2)
+  (7, 'S-DEMO-0007',  38000, 'approved', 1),
+  (8, 'A-DEMO-0008',  32000, 'approved', 2)
 ) as t(n, cert, price, status, days)
 on conflict (id) do nothing;
 

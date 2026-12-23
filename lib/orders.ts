@@ -43,4 +43,7 @@ export function orderState(listing: {
   return "awaiting_payment";
 }
 
+// 0008 の listings.fee_jpy と同じ計算。まだ登録していない価格の総額を出すときだけ使う
+export const totalWithFee = (price: number) => price + Math.max(Math.floor(price / 10), 3000);
+
 export const yen = (amount: number) => `¥${amount.toLocaleString()}`;

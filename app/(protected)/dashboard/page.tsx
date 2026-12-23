@@ -189,10 +189,10 @@ export default function DashboardPage() {
           <input
             type="number"
             min={0}
-            placeholder="希望価格（円）"
+            placeholder="上限（手数料込み・円）"
             value={targetPrice}
             onChange={(e) => setTargetPrice(e.target.value)}
-            className="w-40 rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            className="w-52 rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
             required
           />
           <button
@@ -212,7 +212,7 @@ export default function DashboardPage() {
             <tr className="border-b border-zinc-200 dark:border-zinc-800">
               <th className="py-2">カード名</th>
               <th className="py-2">PSA</th>
-              <th className="py-2">希望価格</th>
+              <th className="py-2">上限（手数料込み）</th>
               <th className="py-2">総額（カード＋手数料）</th>
               <th className="py-2">状態</th>
               <th className="py-2"></th>

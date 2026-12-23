@@ -90,6 +90,8 @@ export default function ApprovalsPage() {
       <div className="flex flex-col gap-4">
         {listings.map((listing) => {
           const want = listing.want_list;
+          const total = listing.price_jpy + listing.fee_jpy;
+          const overTarget = want !== null && total > want.target_price_jpy;
           return (
             <div key={listing.id} className="flex flex-wrap items-start gap-4 rounded border border-zinc-200 p-4 dark:border-zinc-800">
               <div className="flex gap-2">
@@ -106,10 +108,12 @@ export default function ApprovalsPage() {
                   PSA {want?.psa_grade ?? "—"} · 証明書 {listing.psa_cert_number} · {want?.profiles?.display_name ?? "—"}
                 </p>
                 <p className="text-zinc-600 dark:text-zinc-400">
-                  カード {yen(listing.price_jpy)}（上限 {want ? yen(want.target_price_jpy) : "—"}）＋ 手数料{" "}
-                  {yen(listing.fee_jpy)}
+                  カード {yen(listing.price_jpy)} ＋ 手数料 {yen(listing.fee_jpy)}
                 </p>
-                <p className="font-medium">総額 {yen(listing.price_jpy + listing.fee_jpy)}</p>
+                <p className={`font-medium ${overTarget ? "text-red-600 dark:text-red-400" : ""}`}>
+                  総額 {yen(total)} / 上限 {want ? yen(want.target_price_jpy) : "—"}
+                  {overTarget && "（上限を超えています）"}
+                </p>
               </div>
               <div className="flex gap-2">
                 <button

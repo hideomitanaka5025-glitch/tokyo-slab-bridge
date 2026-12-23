@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getProfile } from "@/lib/auth";
+import { totalWithFee, yen } from "@/lib/orders";
 
 type OpenWant = {
   id: string;
@@ -107,7 +108,8 @@ export default function FieldPickerPage() {
 
   const inputClass =
     "w-full rounded border border-zinc-300 px-3 py-3 text-base dark:border-zinc-700 dark:bg-zinc-900";
-  const overTarget = selected && price !== "" && Number(price) > selected.target_price_jpy;
+  const total = price === "" ? null : totalWithFee(Number(price));
+  const overTarget = selected && total !== null && total > selected.target_price_jpy;
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-6">
@@ -122,7 +124,7 @@ export default function FieldPickerPage() {
           <div className="rounded border border-zinc-200 p-3 dark:border-zinc-800">
             <p className="font-medium">{selected.card_name}</p>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              PSA {selected.psa_grade} · 上限 ¥{selected.target_price_jpy.toLocaleString()} ·{" "}
+              PSA {selected.psa_grade} · 上限（手数料込み）{yen(selected.target_price_jpy)} ·{" "}
               {selected.profiles?.display_name ?? "—"}
             </p>
           </div>
@@ -157,7 +159,7 @@ export default function FieldPickerPage() {
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            買付価格（円）
+            カード代（円）
             <input
               type="number"
               inputMode="numeric"
@@ -168,7 +170,12 @@ export default function FieldPickerPage() {
               required
             />
           </label>
-          {overTarget && <p className="text-sm text-amber-600 dark:text-amber-400">上限を超えています</p>}
+          {total !== null && (
+            <p className={`text-sm ${overTarget ? "text-amber-600 dark:text-amber-400" : "text-zinc-600 dark:text-zinc-400"}`}>
+              総額（手数料込み）{yen(total)}
+              {overTarget && "。上限を超えています"}
+            </p>
+          )}
 
           <div className="flex gap-3">
             <button
@@ -197,7 +204,7 @@ export default function FieldPickerPage() {
               >
                 <span className="block font-medium">{want.card_name}</span>
                 <span className="block text-sm text-zinc-600 dark:text-zinc-400">
-                  PSA {want.psa_grade} · 上限 ¥{want.target_price_jpy.toLocaleString()} ·{" "}
+                  PSA {want.psa_grade} · 上限（手数料込み）{yen(want.target_price_jpy)} ·{" "}
                   {want.profiles?.display_name ?? "—"}
                 </span>
               </button>
