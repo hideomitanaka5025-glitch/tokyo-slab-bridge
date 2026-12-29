@@ -30,6 +30,10 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 3. `.env.local` に `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` と、上の2ユーザーのメール・パスワードを `NEXT_PUBLIC_DEMO_ADMIN_*` / `NEXT_PUBLIC_DEMO_BUYER_*` に設定する（`.env.example` 参照）。
 4. `/login` の「Admin でデモ体験」「Buyer でデモ体験」ボタンでワンクリックログインできる。
 
+## Supabase の自動停止を防ぐ定期実行
+
+Vercel Cron が1日1回（日本時間の12時台）`/api/cron/keep-alive` を呼び、データベースを数回読む（書き込みはしない）。Vercel の環境変数 `CRON_SECRET`（Production）が必要で、入れたあとのデプロイから効く。未設定か値が違えば 401 を返す。
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
